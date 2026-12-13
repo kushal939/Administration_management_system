@@ -37,6 +37,8 @@ const resultsRoutes = require('./routes/results');
 const profilesRoutes = require('./routes/profiles');
 const submissionsRoutes = require('./routes/submissions');
 const messagesRoutes = require('./routes/messages');
+const aiAttendanceRoutes = require('./routes/aiAttendance');
+const faceAttendanceRoutes = require('./routes/faceAttendance');
 
 const app = express();
 
@@ -74,6 +76,10 @@ app.use('/api/results', resultsRoutes);
 app.use('/api/profile', profilesRoutes);
 app.use('/api/submissions', submissionsRoutes);
 app.use('/api/messages', messagesRoutes);
+// AI Face Recognition attendance bridge (API-key protected, no JWT)
+app.use('/api/ai-attendance', aiAttendanceRoutes);
+// Face Detection Model bridge (proxies to FastAPI service on port 8000)
+app.use('/api/face-attendance', faceAttendanceRoutes);
 
 // Log registered routes (for debugging)
 console.log('Registered API routes:');
@@ -98,6 +104,8 @@ console.log('  - /api/notifications ✨ NEW');
 console.log('  - /api/admin/batches ✨ BATCH MANAGEMENT');
 console.log('  - /api/teacher/batches ✨ BATCH MANAGEMENT');
 console.log('  - /api/principal/batch-stats ✨ BATCH MANAGEMENT');
+console.log('  - /api/ai-attendance  ✨ AI FACE RECOGNITION BRIDGE');
+console.log('  - /api/face-attendance  ✨ FACE DETECTION MODEL BRIDGE');
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

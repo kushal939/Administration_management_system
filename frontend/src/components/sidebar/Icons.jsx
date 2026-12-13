@@ -69,3 +69,4 @@ export const PieChart      = ic(['M21.21 15.89A10 10 0 1 1 8 2.83', 'M22 12A10 1
 export const Activity      = ic(['M22 12h-4l-3 9L9 3l-3 9H2']);
 export const Home          = ic(['M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 22V12h6v10']);
 export const Layout        = ic(['M3 3h18v18H3z', 'M3 9h18', 'M9 21V9']);
+export const Camera        = ic(['M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z', 'M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8']);

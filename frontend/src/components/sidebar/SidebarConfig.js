@@ -14,7 +14,8 @@ export const menuConfig = {
     {
       group: 'Academic Operations', groupIcon: 'ClipboardList',
       items: [
-        { label: 'Attendance',    path: '/dashboard/attendance',    icon: 'CheckSquare' },
+        { label: 'Attendance',    path: '/dashboard/attendance',      icon: 'CheckSquare' },
+        { label: 'Face Attendance', path: '/dashboard/face-attendance', icon: 'Camera' },
         { label: 'Results',       path: '/dashboard/results',       icon: 'Award' },
         { label: 'Assignments',   path: '/dashboard/assignments',   icon: 'ClipboardList' },
         { label: 'Progression',   path: '/dashboard/progression',   icon: 'TrendingUp' },
@@ -62,7 +63,8 @@ export const menuConfig = {
       items: [
         { label: 'My Batches',  path: '/dashboard/my-batches',  icon: 'Layers' },
         { label: 'My Students', path: '/dashboard/my-students', icon: 'Users' },
-        { label: 'Attendance',  path: '/dashboard/attendance',  icon: 'CheckSquare' },
+        { label: 'Attendance',  path: '/dashboard/attendance',        icon: 'CheckSquare' },
+        { label: 'Face Attendance', path: '/dashboard/face-attendance', icon: 'Camera' },
         { label: 'Assignments', path: '/dashboard/assignments', icon: 'ClipboardList' },
       ],
     },

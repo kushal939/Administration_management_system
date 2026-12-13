@@ -27,6 +27,7 @@ import Messages from './pages/Messages';
 import ProtectedRoute from './components/ProtectedRoute';
 import StudentProgression from './pages/StudentProgression';
 import SikhyaSuchak from './pages/SikhyaSuchak';
+import FaceAttendance from './pages/FaceAttendance';
 
 function App() {
   return (
@@ -67,6 +68,7 @@ function App() {
           <Route path="messages" element={<Messages />} />
           <Route path="progression" element={<StudentProgression />} />
           <Route path="sikhya-suchak" element={<SikhyaSuchak />} />
+          <Route path="face-attendance" element={<FaceAttendance />} />
         </Route>
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
