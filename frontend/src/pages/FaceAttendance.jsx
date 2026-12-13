@@ -205,55 +205,13 @@ export default function FaceAttendance() {
       try {
         const frame = captureFrame(videoRef.current);
 
-        // We send the raw frame to the backend bridge.
-        // The bridge calls FastAPI /recognize first, gets face list, then calls
-        // /api/v1/integration/attendance/events per face. But our bridge's
-        // /sessions/:id/recognize endpoint expects pre-detected face results.
-        //
-        // Instead, we directly call FastAPI recognize via a separate lightweight
-        // endpoint, then forward the results to the bridge.
-        // For simplicity we call the Node bridge which accepts raw image too:
-        // POST /api/face-attendance/sessions/:id/recognize
-        // with { faces: [{student_id, similarity, recognized}], course, date }
-        //
-        // However, the bridge's recognize endpoint expects already-detected faces.
-        // So we first hit FastAPI directly for detection+recognition, then pass
-        // results to the bridge for engine processing + ADM write.
-
-        // Step 1: detect+recognize via FastAPI directly
-        let faces = [];
-        try {
-          const recRes = await fetch('http://localhost:8000/api/v1/integration/recognize-frame', {
-            method : 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body   : JSON.stringify({ image: frame, session_id: sessionId }),
-          });
-          if (recRes.ok) {
-            const recData = await recRes.json();
-            faces = recData.faces || [];
-          }
-        } catch {
-          // FastAPI may not have a /recognize-frame endpoint — fall back to the
-          // ADM bridge which will proxy a plain recognition call.
-          const fallbackRes = await apiFetch(`/sessions/${sessionId}/recognize`, {
-            method: 'POST',
-            body  : JSON.stringify({ image: frame, course, date: today(), faces: [] }),
-          });
-          // If bridge returns results directly, use them
-          if (fallbackRes.results) {
-            setFrameCount(c => c + 1);
-            updateLiveResults(fallbackRes.results);
-            setScanning(false);
-            return;
-          }
-        }
-
-        if (faces.length === 0) { setScanning(false); return; }
-
-        // Step 2: forward face decisions to bridge for engine processing + ADM write
+        // Send the raw base64 frame to the ADM bridge.
+        // The bridge calls FastAPI /api/recognize-frame (SCRFD + ArcFace),
+        // then runs each recognized face through the confirmation engine,
+        // and writes confirmed records into the ADM SQLite database.
         const bridgeRes = await apiFetch(`/sessions/${sessionId}/recognize`, {
           method: 'POST',
-          body  : JSON.stringify({ faces, course, date: today() }),
+          body  : JSON.stringify({ image: frame, course, date: today() }),
         });
 
         setFrameCount(c => c + 1);

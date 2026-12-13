@@ -260,74 +260,117 @@ router.get('/sessions/:sessionId/records', async (req, res) => {
 /**
  * POST /sessions/:sessionId/recognize
  * =====================================
- * Core integration endpoint.
+ * Core integration endpoint called by the React frontend every 2 seconds.
  *
  * Body: {
- *   image        : '<base64 webcam frame>',
- *   course       : 'Mathematics',   // ADM course name, written to attendance table
- *   date         : 'YYYY-MM-DD',    // defaults to today
- *   studentIdMap : { 'faceStudentId': 'S1001', ... }  // face-id → ADM studentId mapping
+ *   image  : '<base64 webcam frame>',
+ *   course : 'Mathematics',   // ADM course name
+ *   date   : 'YYYY-MM-DD',    // defaults to today
  * }
  *
  * Flow:
- *  1. Sends the frame to FastAPI POST /api/v1/integration/attendance/events for each
- *     face the caller wants to process.
- *  2. For every CONFIRMED_PRESENT decision, writes a record into the ADM attendance table.
- *  3. Returns all decisions so the frontend can update its live overlay.
+ *  1. POST the frame to FastAPI /api/recognize-frame → get face list with
+ *     student_id, similarity, recognized, location per face.
+ *  2. For every recognized face, POST to FastAPI
+ *     /api/v1/integration/attendance/events → runs confirmation debounce engine.
+ *  3. For every CONFIRMED_PRESENT decision, write an attendance record
+ *     into the ADM SQLite database.
+ *  4. Return all per-face decisions to the frontend for live overlay.
  */
 router.post('/sessions/:sessionId/recognize', async (req, res) => {
   const { sessionId } = req.params;
-  const { faces, course, date, studentIdMap = {} } = req.body;
-  // `faces` is an array of recognition results from the face model client:
-  // [{ student_id, name, similarity, recognized }]
+  const { image, course, date } = req.body;
 
-  if (!faces || !Array.isArray(faces)) {
-    return res.status(400).json({ success: false, message: 'faces array is required' });
+  if (!image) {
+    return res.status(400).json({ success: false, message: 'image (base64) is required' });
   }
 
   const attendanceDate = date || new Date().toISOString().slice(0, 10);
+
+  // ── Step 1: Detect + recognise all faces in frame ──────────────
+  let faceList = [];
+  try {
+    const { status: httpStatus, data } = await callFaceApi('POST', '/api/recognize-frame', {
+      image,
+      threshold: 0.35,
+    });
+
+    if (httpStatus !== 200 || !data.success) {
+      return res.status(502).json({
+        success: false,
+        message: 'Face recognition failed',
+        detail : data,
+      });
+    }
+
+    faceList = data.faces || [];
+  } catch (err) {
+    return res.status(502).json({ success: false, message: 'Face service unreachable', error: err.message });
+  }
+
+  if (faceList.length === 0) {
+    return res.json({ success: true, session_id: sessionId, results: [], message: 'No faces detected' });
+  }
+
+  // ── Step 2 & 3: Run each face through the attendance engine ────
   const results = [];
 
-  for (const face of faces) {
+  for (const face of faceList) {
+    // Skip unrecognized faces — no attendance event needed
+    const faceResult = {
+      face_student_id: face.student_id || 'Unknown',
+      name           : face.name       || 'Unknown',
+      similarity     : face.similarity,
+      recognized     : face.recognized,
+      location       : face.location,
+      attendance_recorded: false,
+    };
+
+    if (!face.recognized || !face.student_id) {
+      faceResult.reason = 'unknown_face';
+      results.push(faceResult);
+      continue;
+    }
+
     try {
-      // Submit to FastAPI integration endpoint
+      // Submit to FastAPI attendance engine
       const { data: decision } = await callFaceApi('POST', '/api/v1/integration/attendance/events', {
         student_id : face.student_id,
         session_id : sessionId,
-        recognized : face.recognized ?? face.matched ?? true,
-        similarity : face.similarity ?? null,
+        recognized : true,
+        similarity : face.similarity,
       });
 
-      // If attendance was just confirmed, write it into ADM SQLite
-      if (decision.attendance_recorded && course) {
-        // Map face student_id → ADM studentId (may differ between the two systems)
-        const admStudentId = studentIdMap[face.student_id] || face.student_id;
+      faceResult.attendance_recorded    = decision.attendance_recorded || false;
+      faceResult.status                 = decision.status;
+      faceResult.reason                 = decision.reason;
+      faceResult.confirmation_count     = decision.confirmation_count;
+      faceResult.confirmations_required = decision.confirmations_required;
 
-        // Verify student exists in ADM before writing
+      // ── Write to ADM SQLite on confirmation ──────────────────
+      if (decision.attendance_recorded && course) {
+        // The face student_id may match the ADM studentId directly
+        // (teacher enrolls using ADM studentId as the face ID)
         const admStudent = await dbGet(
           'SELECT studentId FROM students WHERE studentId = ?',
-          [admStudentId]
+          [face.student_id]
         );
 
         if (admStudent) {
           const admStatus = decision.status === 'LATE' ? 'late' : 'present';
-          await writeAdmAttendance(admStudentId, course, attendanceDate, admStatus);
-          decision.adm_attendance_written = true;
-          decision.adm_student_id         = admStudentId;
+          await writeAdmAttendance(face.student_id, course, attendanceDate, admStatus);
+          faceResult.adm_attendance_written = true;
         } else {
-          decision.adm_attendance_written = false;
-          decision.adm_warning = `ADM student "${admStudentId}" not found — attendance NOT written to ADM`;
+          faceResult.adm_attendance_written = false;
+          faceResult.adm_warning = `Student "${face.student_id}" not found in ADM — face attendance NOT synced`;
         }
       }
 
-      results.push({ face_student_id: face.student_id, ...decision });
     } catch (err) {
-      results.push({
-        face_student_id: face.student_id,
-        error          : err.message,
-        attendance_recorded: false,
-      });
+      faceResult.error = err.message;
     }
+
+    results.push(faceResult);
   }
 
   res.json({ success: true, session_id: sessionId, results });
