@@ -800,7 +800,7 @@ export default function FaceAttendance() {
                       <p className="text-white text-sm font-medium truncate">{s.name || '—'}</p>
                       <p className="text-slate-400 text-xs">{s.student_id}</p>
                     </div>
-                    <span className="text-slate-500 text-xs shrink-0">{s.embedding_count ?? s.enrolled ? '✓' : ''} enrolled</span>
+                    <span className="text-emerald-400 text-xs shrink-0">✓ enrolled</span>
                     <button onClick={() => removeStudent(s.student_id)}
                       className="opacity-0 group-hover:opacity-100 transition-all px-2.5 py-1 bg-red-500/15 hover:bg-red-500/30 text-red-400 rounded-lg text-xs">
                       Remove
